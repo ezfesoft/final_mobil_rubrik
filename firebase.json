@@ -1,0 +1,32 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "mobilrubrik",
+          "appId": "1:141338395649:android:d7114f5718cbdcf654ac00",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "mobilrubrik",
+          "configurations": {
+            "android": "1:141338395649:android:d7114f5718cbdcf654ac00",
+            "web": "1:141338395649:web:e864abed1cdb375b54ac00"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

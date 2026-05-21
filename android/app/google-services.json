@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "141338395649",
+    "project_id": "mobilrubrik",
+    "storage_bucket": "mobilrubrik.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:141338395649:android:d7114f5718cbdcf654ac00",
+        "android_client_info": {
+          "package_name": "com.mobilprogramlama.final_mobil_rubrik"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_OCNrmTcRV6N1KONFX1fwJxjj9q4HQ5w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
