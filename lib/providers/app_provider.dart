@@ -33,8 +33,10 @@ class AppProvider extends ChangeNotifier {
   int get evaluatedCount => evaluatedStudents.length;
   double get classAverage {
     if (evaluatedStudents.isEmpty) return 0;
-    return evaluatedStudents
-            .fold(0.0, (prev, s) => prev + (s.evaluation?.totalScore ?? 0)) /
+    return evaluatedStudents.fold(
+          0.0,
+          (prev, s) => prev + (s.evaluation?.totalScore ?? 0),
+        ) /
         evaluatedStudents.length;
   }
 
@@ -51,6 +53,42 @@ class AppProvider extends ChangeNotifier {
             .map((doc) => Student.fromMap(doc.data()))
             .toList();
         _students.sort((a, b) => a.siraNo.compareTo(b.siraNo));
+
+        // Varsayılan liste ile senkronize et (yeni öğrenci, vize, devam)
+        final defaultMap = <String, Student>{};
+        for (final s in _defaultStudentList()) {
+          defaultMap[s.studentNo] = s;
+        }
+        bool needsUpdate = false;
+
+        // Eksik öğrencileri ekle
+        for (final ds in _defaultStudentList()) {
+          if (!_students.any((s) => s.studentNo == ds.studentNo)) {
+            _students.add(ds);
+            needsUpdate = true;
+          }
+        }
+
+        // Vize ve devam bilgilerini güncelle
+        for (int i = 0; i < _students.length; i++) {
+          final def = defaultMap[_students[i].studentNo];
+          if (def != null) {
+            if (_students[i].vizeNotu != def.vizeNotu ||
+                _students[i].devamli != def.devamli) {
+              _students[i] = _students[i].copyWith(
+                vizeNotu: def.vizeNotu,
+                devamli: def.devamli,
+              );
+              needsUpdate = true;
+            }
+          }
+        }
+
+        _students.sort((a, b) => a.siraNo.compareTo(b.siraNo));
+
+        if (needsUpdate) {
+          await _saveAllStudents();
+        }
       } else {
         _students = _defaultStudentList();
         await _saveAllStudents();
@@ -96,7 +134,10 @@ class AppProvider extends ChangeNotifier {
 
   /// Puanlamayı kaydet
   Future<void> saveEvaluation(
-      String studentNo, Evaluation evaluation, bool katilim) async {
+    String studentNo,
+    Evaluation evaluation,
+    bool katilim,
+  ) async {
     final index = _students.indexWhere((s) => s.studentNo == studentNo);
     if (index == -1) return;
 
@@ -151,10 +192,9 @@ class AppProvider extends ChangeNotifier {
     if (index == -1) return;
     _students[index] = _students[index].copyWith(githubLink: link);
     try {
-      await _firestore
-          .collection('students')
-          .doc(studentNo)
-          .update({'githubLink': link});
+      await _firestore.collection('students').doc(studentNo).update({
+        'githubLink': link,
+      });
     } catch (_) {}
     notifyListeners();
   }
@@ -179,8 +219,7 @@ class AppProvider extends ChangeNotifier {
         final studentNo = csvData[i][0].toString().trim();
         final link = csvData[i][2].toString().trim();
 
-        final index =
-            _students.indexWhere((s) => s.studentNo == studentNo);
+        final index = _students.indexWhere((s) => s.studentNo == studentNo);
         if (index != -1 && link.isNotEmpty) {
           _students[index] = _students[index].copyWith(githubLink: link);
           count++;
@@ -212,7 +251,7 @@ class AppProvider extends ChangeNotifier {
         'Final (%60)',
         'Ders Notu',
         'Harf',
-        'GitHub'
+        'GitHub',
       ],
     ];
 
@@ -223,8 +262,9 @@ class AppProvider extends ChangeNotifier {
         s.fullName,
         s.katilim ? 'Katıldı' : 'Katılmadı',
         s.vizeNotuEffective.toStringAsFixed(0),
-        ...Evaluation.criteria.keys.map((k) =>
-            (s.evaluation?.scores[k]?.toStringAsFixed(0) ?? '-')),
+        ...Evaluation.criteria.keys.map(
+          (k) => (s.evaluation?.scores[k]?.toStringAsFixed(0) ?? '-'),
+        ),
         s.evaluated ? s.evaluation!.totalScore.toStringAsFixed(0) : '-',
         s.evaluated ? s.dersNotu.toStringAsFixed(1) : '-',
         s.evaluated ? s.harfNotu : '-',
@@ -276,45 +316,53 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Varsayılan öğrenci listesi (PDF + vize CSV birleşimi)
-  /// Format: [siraNo, studentNo, ad, soyad, vizeNotu]
-  /// vizeNotu = -1 ise sınava girmedi
+  /// Varsayılan öğrenci listesi (imza listesi + vize CSV birleşimi)
+  /// Format: [siraNo, studentNo, ad, soyad, vizeNotu, devamli]
+  /// vizeNotu = -1 ise sınava girmedi, devamli = 1 ise devamlı
   List<Student> _defaultStudentList() {
     const data = [
-      [1, '254602034', 'ANIL', 'UYSAL', 42],
-      [2, '254602025', 'ARDA', 'TOPKAYA', 86],
-      [3, '254602047', 'ASLI', 'SİVRİ', 82],
-      [4, '254602017', 'BATUHAN TALHA', 'AYDIN', 55],
-      [5, '254602033', 'BUSENUR', 'BAYAZİT', 20],
-      [6, '254602057', 'DİYAR', 'EKİNCİ', 10],
-      [7, '254602045', 'EDANUR', 'BAYAZİT', 50],
-      [8, '254602026', 'EFE', 'AKARSU', 45],
-      [9, '254602001', 'ELİF SUDE', 'BAYRAM', 60],
-      [10, '254602008', 'EMİRKAN', 'TEKİN', 56],
-      [11, '254602037', 'EZGİ', 'SAKLI', 47],
-      [12, '254602029', 'HAMZA', 'ÖZER', 45],
-      [13, '254602030', 'HATİCE NUR', 'CAN', 34],
-      [14, '254602004', 'HÜSEYİN', 'ASKAR', 34],
-      [15, '254602024', 'İSA', 'BABA', 36],
-      [16, '254602014', 'İSMAİL BUĞRA', 'TURGUT', 33],
-      [17, '254602054', 'KADER', 'TAHTACI', 22],
-      [18, '254602055', 'KAZIM', 'AYDIN', 33],
-      [19, '254602015', 'MİRAY', 'AKGÜN', 42],
-      [20, '254602011', 'MUHAMMED ALİ', 'ŞENSÖZ', 80],
-      [21, '254602022', 'MUHAMMED HAKTAN', 'GÜLTEKİN', 48],
-      [22, '254602046', 'MUHAMMET', 'AKÇAY', 41],
-      [23, '254602005', 'MUSA', 'ÖZTÜRK', 45],
-      [24, '254602020', 'NURSENA', 'YILMAZ', 42],
-      [25, '234602043', 'ONUR', 'KEFLİOĞLU', -1],
-      [26, '254602032', 'RECEP', 'SAĞLIK', 48],
-      [27, '244602015', 'RUMEYSA', 'PAKSOY', 54],
-      [28, '254602050', 'SEHER', 'DEMİR', 25],
-      [29, '254602035', 'SEMANUR', 'KARACA', 30],
-      [30, '254602016', 'SÜMEYE', 'TİLER', 14],
-      [31, '254602031', 'ÜMRA', 'ÇAVUŞOĞLU', 24],
-      [32, '254602002', 'YUNUS', 'ETİRLİ', 18],
-      [33, '254602027', 'YUSUF ALPER', 'YILDIZ', 38],
-      [34, '254602003', 'YUSUF KERİM', 'DUMANLI', 56],
+      [1, '244602058', 'ALİ', 'YURTALAN', -1, 0],
+      [2, '254602034', 'ANIL', 'UYSAL', 42, 1],
+      [3, '254602025', 'ARDA', 'TOPKAYA', 86, 1],
+      [4, '254602047', 'ASLI', 'SİVRİ', 82, 1],
+      [5, '254602017', 'BATUHAN TALHA', 'AYDIN', 55, 1],
+      [6, '254602033', 'BUSENUR', 'BAYAZİT', 20, 1],
+      [7, '244602050', 'CİHAT', 'TAŞAR', 16, 0],
+      [8, '254602057', 'DİYAR', 'EKİNCİ', 10, 1],
+      [9, '254602045', 'EDANUR', 'BAYAZİT', 50, 1],
+      [10, '254602026', 'EFE', 'AKARSU', 45, 1],
+      [11, '254602001', 'ELİF SUDE', 'BAYRAM', 60, 1],
+      [12, '244602010', 'EMİRHAN', 'KALABALIK', 22, 0],
+      [13, '244602033', 'EMİRHAN', 'KAPLAN', 96, 0],
+      [14, '254602008', 'EMİRKAN', 'TEKİN', 56, 1],
+      [15, '254602037', 'EZGİ', 'SAKLI', 47, 1],
+      [16, '254602029', 'HAMZA', 'ÖZER', 45, 1],
+      [17, '254602030', 'HATİCE NUR', 'CAN', 34, 1],
+      [18, '254602004', 'HÜSEYİN', 'ASKAR', 34, 1],
+      [19, '254602024', 'İSA', 'BABA', 36, 1],
+      [20, '254602014', 'İSMAİL BUĞRA', 'TURGUT', 33, 1],
+      [21, '244602006', 'KAAN ARDA', 'ÇOŞKUN', 12, 0],
+      [22, '254602054', 'KADER', 'TAHTACI', 22, 1],
+      [23, '244602032', 'KADİR KEREM', 'MEMİŞ', 25, 0],
+      [24, '254602055', 'KAZIM', 'AYDIN', 33, 1],
+      [25, '254602015', 'MİRAY', 'AKGÜN', 42, 1],
+      [26, '254602011', 'MUHAMMED ALİ', 'ŞENSÖZ', 80, 1],
+      [27, '254602022', 'MUHAMMED HAKTAN', 'GÜLTEKİN', 48, 1],
+      [28, '244602030', 'MUHAMMED ÖMER', 'BAYKAN', 81, 0],
+      [29, '254602046', 'MUHAMMET', 'AKÇAY', 41, 1],
+      [30, '254602005', 'MUSA', 'ÖZTÜRK', 45, 1],
+      [31, '254602020', 'NURSENA', 'YILMAZ', 42, 1],
+      [32, '234602043', 'ONUR', 'KEFLİOĞLU', -1, 1],
+      [33, '254602032', 'RECEP', 'SAĞLIK', 48, 1],
+      [34, '244602015', 'RUMEYSA', 'PAKSOY', 54, 1],
+      [35, '254602050', 'SEHER', 'DEMİR', 25, 1],
+      [36, '254602035', 'SEMANUR', 'KARACA', 30, 1],
+      [37, '254602016', 'SÜMEYE', 'TİLER', 14, 1],
+      [38, '254602031', 'ÜMRA', 'ÇAVUŞOĞLU', 24, 1],
+      [39, '244602035', 'YAKUP', 'SAĞIR', 28, 0],
+      [40, '254602002', 'YUNUS', 'ETİRLİ', 18, 1],
+      [41, '254602027', 'YUSUF ALPER', 'YILDIZ', 38, 1],
+      [42, '254602003', 'YUSUF KERİM', 'DUMANLI', 56, 1],
     ];
 
     return data.map((d) {
@@ -324,6 +372,7 @@ class AppProvider extends ChangeNotifier {
         ad: d[2] as String,
         soyad: d[3] as String,
         vizeNotu: (d[4] as int).toDouble(),
+        devamli: (d[5] as int) == 1,
       );
     }).toList();
   }
